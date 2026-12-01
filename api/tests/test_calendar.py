@@ -1,7 +1,9 @@
 from datetime import date
 
+from fastapi import Response
+
 import calendar_sources as cs
-import main
+import events
 
 FED_HTML = """
 <div class="panel panel-default">
@@ -130,8 +132,8 @@ def test_calendar_rejects_bad_range(client):
 
 def test_calendar_default_range(monkeypatch):
     seen = {}
-    monkeypatch.setattr(main, "get_calendar", lambda s, e: seen.update(start=s, end=e) or {})
-    main.get_calendar_events(main.Response())
+    monkeypatch.setattr(events, "get_calendar", lambda s, e: seen.update(start=s, end=e) or {})
+    events.get_calendar_events(Response())
     assert (seen["end"] - seen["start"]).days == 90
     assert seen["start"] < date.today()
 

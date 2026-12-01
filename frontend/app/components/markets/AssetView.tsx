@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import AssetChart from "./AssetChart";
-import Commentary from "./Commentary";
-import { type Period } from "../lib/constants";
+import AssetChart from "@/app/components/markets/AssetChart";
+import Commentary from "@/app/components/markets/Commentary";
+import { type Period } from "@/app/lib/constants";
 
 type Props = { apiPath: string };
 

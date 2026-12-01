@@ -1,4 +1,4 @@
-import { UP_COLOR, DOWN_COLOR } from "../lib/constants";
+import { UP_COLOR, DOWN_COLOR } from "@/app/lib/constants";
 
 type Props = {
   value: number;

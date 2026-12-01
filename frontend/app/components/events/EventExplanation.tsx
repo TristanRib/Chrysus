@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { API_BASE } from "../lib/constants";
-import { findAsset } from "../lib/assets";
-import type { CalendarEvent } from "../lib/calendar";
+import { useApi } from "@/app/lib/api";
+import { findAsset } from "@/app/lib/assets";
+import type { CalendarEvent } from "@/app/lib/calendar";
+import { SkeletonLines } from "@/app/components/ui";
 
 type Explanation = {
   resume: string;
@@ -13,50 +13,20 @@ type Explanation = {
   actifs: { cle: string; effet: string; categorie: string; ticker: string }[];
 };
 
-// Une explication ne dépend que du titre, du pays et de la catégorie : on la garde pour la session
-const cache = new Map<string, Promise<Explanation>>();
-
-function loadExplanation(e: CalendarEvent): Promise<Explanation> {
-  const params = new URLSearchParams({ title: e.title, country: e.country, category: e.category });
-  const key = params.toString();
-  if (!cache.has(key)) {
-    const p = fetch(`${API_BASE}/calendar/explain?${key}`).then((r) => {
-      if (!r.ok) throw new Error(String(r.status));
-      return r.json();
-    });
-    p.catch(() => cache.delete(key));  // un échec ne doit pas rester en cache
-    cache.set(key, p);
-  }
-  return cache.get(key)!;
-}
-
 export default function EventExplanation({ event }: { event: CalendarEvent }) {
-  const [data, setData]   = useState<Explanation | null>(null);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setError(false);
-    loadExplanation(event)
-      .then((d) => { if (!cancelled) setData(d); })
-      .catch(() => { if (!cancelled) setError(true); });
-    return () => { cancelled = true; };
-  }, [event, attempt]);
+  const params = new URLSearchParams({ title: event.title, country: event.country, category: event.category });
+  // L'explication ne dépend que du titre, du pays et de la catégorie : gardée pour la session
+  const { data, error, reload } = useApi<Explanation>(`/calendar/explain?${params}`, { sessionCache: true });
 
   if (error) return (
     <div className="cal-explain" style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
       <span style={{ fontSize: "0.8rem", color: "#555" }}>Explication indisponible</span>
-      <button onClick={() => setAttempt(attempt + 1)} className="btn-commentary">Réessayer</button>
+      <button onClick={reload} className="btn-commentary">Réessayer</button>
     </div>
   );
 
   if (!data) return (
-    <div className="cal-explain">
-      {[70, 90, 55].map((w, i) => (
-        <div key={i} style={{ width: `${w}%`, height: 11, background: "#1a1a1a", borderRadius: 4, marginBottom: 8 }} />
-      ))}
-    </div>
+    <div className="cal-explain"><SkeletonLines widths={[70, 90, 55]} /></div>
   );
 
   return (

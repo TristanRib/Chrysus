@@ -1,5 +1,5 @@
 export type Impact   = "high" | "medium" | "low";
-export type Category = "central_bank" | "macro" | "speech" | "holiday";
+export type EventCategory = "central_bank" | "macro" | "speech" | "holiday";
 
 export type CalendarEvent = {
   id: string;
@@ -7,7 +7,7 @@ export type CalendarEvent = {
   all_day: boolean;
   title: string;
   country: string;         // code devise (USD, EUR…) ou "All"
-  category: Category;
+  category: EventCategory;
   impact: Impact;
   forecast: string | null;
   previous: string | null;

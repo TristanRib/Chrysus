@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import PeriodSelector from "./PeriodSelector";
-import { API_BASE, CHART_STYLE, UP_COLOR, DOWN_COLOR, type Period } from "../lib/constants";
-import { formatPrice } from "../lib/utils";
+import PeriodSelector from "@/app/components/ui/PeriodSelector";
+import { ACCENT_COLOR, CHART_STYLE, UP_COLOR, DOWN_COLOR, type Period } from "@/app/lib/constants";
+import { useApi } from "@/app/lib/api";
+import { ErrorText } from "@/app/components/ui";
+import { formatPrice } from "@/app/lib/format";
 
 type DataPoint = { date: string; close: number };
 
@@ -22,19 +24,9 @@ export default function AssetChart({ apiPath, period: controlledPeriod, onPeriod
     onPeriodChange?.(p);
   };
 
-  const [data, setData]       = useState<DataPoint[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState<string | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
-    fetch(`${API_BASE}${apiPath}?period=${period}`)
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then((j) => setData(j.data))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [apiPath, period]);
+  const history = useApi<{ data: DataPoint[] }>(`${apiPath}?period=${period}`);
+  const data    = history.data?.data ?? [];
+  const { loading, error } = history;
 
   const latest = data.at(-1);
   const first  = data.at(0);
@@ -48,7 +40,7 @@ export default function AssetChart({ apiPath, period: controlledPeriod, onPeriod
 
       {latest && (
         <div style={{ margin: "1.25rem 0" }}>
-          <span style={{ fontSize: "2rem", fontWeight: 700, color: "#f5c842" }}>
+          <span style={{ fontSize: "2rem", fontWeight: 700, color: ACCENT_COLOR }}>
             {formatPrice(latest.close)}
           </span>
           {changePct !== null && (
@@ -60,7 +52,7 @@ export default function AssetChart({ apiPath, period: controlledPeriod, onPeriod
       )}
 
       {loading && <div style={{ height: 320, display: "flex", alignItems: "center", color: "#555" }}>Chargement...</div>}
-      {error   && <p style={{ color: "#f87171" }}>Erreur : {error}</p>}
+      {error   && <ErrorText />}
 
       {!loading && !error && (
         <ResponsiveContainer width="100%" height={320}>
@@ -68,10 +60,10 @@ export default function AssetChart({ apiPath, period: controlledPeriod, onPeriod
             <CartesianGrid {...CHART_STYLE.grid} />
             <XAxis    dataKey="date" {...CHART_STYLE.xAxis} />
             <YAxis    domain={["auto", "auto"]} {...CHART_STYLE.yAxis} tickFormatter={(v) => `$${v.toLocaleString()}`} width={75} />
-            <Tooltip  {...CHART_STYLE.tooltip} itemStyle={{ color: "#f5c842" }}
+            <Tooltip  {...CHART_STYLE.tooltip} itemStyle={{ color: ACCENT_COLOR }}
               formatter={(v: number) => [`$${v.toLocaleString("en-US", { minimumFractionDigits: 2 })}`, "Close"]}
             />
-            <Line type="monotone" dataKey="close" stroke="#f5c842" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: "#f5c842" }} />
+            <Line type="monotone" dataKey="close" stroke={ACCENT_COLOR} strokeWidth={2} dot={false} activeDot={{ r: 4, fill: ACCENT_COLOR }} />
           </LineChart>
         </ResponsiveContainer>
       )}

@@ -7,9 +7,7 @@ de la semaine) : elle est donc générée une fois puis mise en cache.
 import json
 import re
 
-# Modèle à raisonnement : plus lent que qwen3.8-27b mais cohérent sur le sens des réactions
-# (qwen inversait par ex. l'effet d'un discours accommodant de la BoJ sur le yen). Le résultat est mis en cache.
-EXPLAIN_MODEL = "openai/gpt-oss-120b"
+from llm import EXPLAIN_MODEL
 
 COUNTRY_LABELS = {
     "USD": "États-Unis", "EUR": "zone euro", "GBP": "Royaume-Uni", "JPY": "Japon", "CHF": "Suisse",

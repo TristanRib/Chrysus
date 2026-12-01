@@ -4,11 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const NAV = [
-  { label: "Tableau de bord", href: "/dashboard" },
+  { label: "Tableau de bord", href: "/"           },
   { label: "Calendrier",      href: "/calendrier" },
-  { label: "Marchés",         href: "/marches"   },
-  { label: "Nations",         href: "/nations"   },
+  { label: "Marchés",         href: "/marches"    },
+  { label: "Nations",         href: "/nations"    },
 ];
+
+// "/" doit correspondre exactement, sinon l'accueil serait actif sur toutes les pages
+function isActive(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
 
 export default function Header() {
   const pathname = usePathname();
@@ -24,7 +29,7 @@ export default function Header() {
             <Link
               key={href}
               href={href}
-              className={`nav-link${pathname.startsWith(href) ? " nav-link--active" : ""}`}
+              className={`nav-link${isActive(pathname, href) ? " nav-link--active" : ""}`}
             >
               {label}
             </Link>

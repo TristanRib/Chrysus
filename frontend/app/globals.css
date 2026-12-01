@@ -4,6 +4,10 @@
   padding: 0;
 }
 
+:root {
+  --color-accent: #f5c842;   /* = ACCENT_COLOR dans lib/constants.ts */
+}
+
 body {
   background: #0a0a0a;
   color: #e5e5e5;
@@ -35,7 +39,7 @@ body {
 .brand {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #f5c842;
+  color: var(--color-accent);
   text-decoration: none;
   letter-spacing: -0.01em;
 }
@@ -74,6 +78,46 @@ body {
   min-height: calc(100vh - 56px);
 }
 
+/* ── Structure de page ───────────────────────────────── */
+.page {
+  padding: 2rem;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.page-header__title {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.page-header__subtitle {
+  color: #555;
+  font-size: 0.8rem;
+  margin-top: 0.25rem;
+}
+
+.muted-text {
+  color: #555;
+  font-size: 0.875rem;
+}
+
+.skeleton-bar {
+  background: #1a1a1a;
+  border-radius: 4px;
+}
+
+@media (max-width: 640px) {
+  .page { padding: 1.25rem 1rem; }
+}
+
 /* ── Period selector ─────────────────────────────────── */
 .btn-period {
   padding: 0.25rem 0.75rem;
@@ -88,8 +132,8 @@ body {
 }
 
 .btn-period--active {
-  background: #f5c842;
-  border-color: #f5c842;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
   color: #0a0a0a;
 }
 
@@ -108,14 +152,14 @@ body {
 
 .asset-card:hover {
   background: #161616;
-  border-color: var(--accent, #f5c842);
+  border-color: var(--accent, var(--color-accent));
   transform: translateY(-1px);
 }
 
 .asset-card__symbol {
   font-size: 1.1rem;
   font-weight: 700;
-  color: var(--accent, #f5c842);
+  color: var(--accent, var(--color-accent));
   letter-spacing: -0.01em;
 }
 
@@ -165,59 +209,93 @@ body {
   color: #e5e5e5;
 }
 
-/* ── Dashboard rows ──────────────────────────────────── */
-.dash-row {
+/* ── Dashboard : tuiles marché ───────────────────────── */
+.mkt-grid {
   display: grid;
-  grid-template-columns: 72px 1fr 110px 72px;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.85rem 1.25rem;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.5rem;
+}
+
+.mkt-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
   background: #0f0f0f;
+  border: 1px solid #1a1a1a;
+  border-radius: 8px;
   text-decoration: none;
-  transition: background 0.12s;
+  transition: background 0.12s, border-color 0.12s;
 }
 
-.dash-row:hover {
+.mkt-tile:hover {
   background: #141414;
+  border-color: #2a2a2a;
 }
 
-.dash-row__symbol {
-  font-size: 0.8rem;
+.mkt-tile--skeleton {
+  height: 66px;
+}
+
+.mkt-tile__symbol {
+  font-size: 0.72rem;
   font-weight: 700;
   font-family: monospace;
   letter-spacing: 0.02em;
 }
 
-.dash-row__name {
-  font-size: 0.875rem;
-  color: #999;
-}
-
-.dash-row__price {
-  font-size: 0.875rem;
+.mkt-tile__price {
+  font-size: 0.85rem;
   color: #e5e5e5;
   font-family: monospace;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
-.dash-row__change {
-  text-align: right;
-}
-
-/* ── Mover row ───────────────────────────────────────── */
-.mover-row {
-  display: flex;
+/* ── Dashboard : événements à venir ──────────────────── */
+.up-row {
+  display: grid;
+  grid-template-columns: 150px 72px 1fr;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  width: 100%;
+  padding: 0.7rem 1.1rem;
   background: #0f0f0f;
-  text-decoration: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
   transition: background 0.12s;
 }
 
-.mover-row:hover {
+.up-row:hover {
   background: #141414;
+}
+
+.up-row__when {
+  display: flex;
+  gap: 0.5rem;
+  color: #888;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.up-row__time {
+  font-family: monospace;
+  color: #666;
+}
+
+@media (max-width: 720px) {
+  .mkt-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .up-row {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.25rem;
+  }
+  .up-row .cal-row__title { grid-column: 1 / -1; }
 }
 
 /* ── Macro table ─────────────────────────────────────── */
@@ -449,7 +527,7 @@ button.cal-row:hover,
 }
 
 .cal-explain__asset {
-  color: #f5c842;
+  color: var(--color-accent);
   text-decoration: none;
   font-weight: 500;
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { API_BASE, UP_COLOR, DOWN_COLOR } from "../lib/constants";
-import TooltipIcon from "../components/TooltipIcon";
+import { ACCENT_COLOR, UP_COLOR, DOWN_COLOR } from "@/app/lib/constants";
+import { useApi } from "@/app/lib/api";
+import { ErrorText, PageHeader, SkeletonBar } from "@/app/components/ui";
+import TooltipIcon from "@/app/components/ui/TooltipIcon";
 
 type IndicatorKey = "gdp_growth" | "cpi" | "unemployment" | "debt_gdp" | "current_account";
 
@@ -13,28 +14,26 @@ type IndicatorMeta = {
   colorFn: (v: number) => string;
 };
 
-const AMBER = "#f5c842";
-
 const INDICATORS: Record<IndicatorKey, IndicatorMeta> = {
   gdp_growth: {
     label: "Croissance PIB", signed: true,
     tooltip: "Mesure la croissance de l'économie réelle. Une forte croissance soutient les marchés actions et renforce la devise nationale.",
-    colorFn: v => v >= 1 ? UP_COLOR : v >= 0 ? AMBER : DOWN_COLOR,
+    colorFn: v => v >= 1 ? UP_COLOR : v >= 0 ? ACCENT_COLOR : DOWN_COLOR,
   },
   cpi: {
     label: "Inflation", signed: false,
     tooltip: "Les banques centrales ciblent ~2%. Au-delà, elles remontent les taux — ce qui impacte obligations, forex et marchés actions.",
-    colorFn: v => v <= 2 ? UP_COLOR : v <= 5 ? AMBER : DOWN_COLOR,
+    colorFn: v => v <= 2 ? UP_COLOR : v <= 5 ? ACCENT_COLOR : DOWN_COLOR,
   },
   unemployment: {
     label: "Chômage", signed: false,
     tooltip: "Un faible chômage indique une économie saine mais peut signaler une surchauffe. Suivi de près par la Fed et la BCE pour calibrer leur politique monétaire.",
-    colorFn: v => v <= 5 ? UP_COLOR : v <= 8 ? AMBER : DOWN_COLOR,
+    colorFn: v => v <= 5 ? UP_COLOR : v <= 8 ? ACCENT_COLOR : DOWN_COLOR,
   },
   debt_gdp: {
     label: "Dette / PIB", signed: false,
     tooltip: "Soutenabilité des finances publiques. Une dette > 100% du PIB augmente le risque souverain et peut fragiliser la devise sur le long terme.",
-    colorFn: v => v <= 60 ? UP_COLOR : v <= 100 ? AMBER : DOWN_COLOR,
+    colorFn: v => v <= 60 ? UP_COLOR : v <= 100 ? ACCENT_COLOR : DOWN_COLOR,
   },
   current_account: {
     label: "Solde courant", signed: true,
@@ -64,31 +63,14 @@ function fmt(key: IndicatorKey, value: number): string {
 }
 
 export default function MacroPage() {
-  const [countries, setCountries] = useState<Country[]>([]);
-  const [loading, setLoading]     = useState(true);
-  const [error, setError]         = useState(false);
-
-  useEffect(() => {
-    fetch(`${API_BASE}/nations`)
-      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(data => { setCountries(data); setLoading(false); })
-      .catch(() => { setError(true); setLoading(false); });
-  }, []);
+  const { data, loading, error } = useApi<Country[]>("/nations");
+  const countries = data ?? [];
 
   return (
-    <main style={{ padding: "2rem", maxWidth: 960, margin: "0 auto" }}>
-      <div style={{ marginBottom: "2rem" }}>
-        <h1 style={{ fontSize: "1.5rem", fontWeight: 700 }}>Nations</h1>
-        <p style={{ color: "#555", fontSize: "0.8rem", marginTop: "0.25rem" }}>
-          Indicateurs économiques · données annuelles FMI
-        </p>
-      </div>
+    <main className="page">
+      <PageHeader title="Nations" subtitle="Indicateurs économiques · données annuelles FMI" />
 
-      {error && (
-        <p style={{ color: "#555", fontSize: "0.875rem" }}>
-          Impossible de charger les données. L’API est-elle démarrée ?
-        </p>
-      )}
+      {error && <ErrorText />}
 
       {loading ? <MacroSkeleton /> : (
         <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
@@ -176,13 +158,13 @@ function SkeletonTable({ rows }: { rows: number }) {
             <tr key={i} style={{ borderTop: i === 0 ? "none" : "1px solid #141414" }}>
               <td>
                 <div className="macro-table__country">
-                  <div style={{ width: 22, height: 22, background: "#1a1a1a", borderRadius: 4 }} />
-                  <div style={{ width: 90, height: 11, background: "#1a1a1a", borderRadius: 3 }} />
+                  <SkeletonBar width={22} height={22} />
+                  <SkeletonBar width={90} />
                 </div>
               </td>
               {INDICATOR_ORDER.map(key => (
                 <td key={key} className="macro-table__value">
-                  <div style={{ width: 44, height: 11, background: "#1a1a1a", borderRadius: 3, margin: "0 auto" }} />
+                  <SkeletonBar width={44} style={{ margin: "0 auto" }} />
                 </td>
               ))}
             </tr>
@@ -198,7 +180,7 @@ function MacroSkeleton() {
     <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
       {[["Amériques", 3], ["Asie-Pacifique", 4], ["Europe", 5]].map(([label, rows]) => (
         <section key={label}>
-          <div style={{ width: 80, height: 11, background: "#1a1a1a", borderRadius: 3, marginBottom: "0.75rem" }} />
+          <SkeletonBar width={80} style={{ marginBottom: "0.75rem" }} />
           <SkeletonTable rows={rows as number} />
         </section>
       ))}

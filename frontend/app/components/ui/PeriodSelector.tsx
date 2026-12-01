@@ -1,6 +1,6 @@
 "use client";
 
-import { PERIODS, type Period } from "../lib/constants";
+import { PERIODS, type Period } from "@/app/lib/constants";
 
 type Props = { value: Period; onChange: (p: Period) => void };
 

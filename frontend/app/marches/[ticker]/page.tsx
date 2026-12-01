@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { findAsset } from "../../lib/assets";
-import AssetView from "../../components/AssetView";
+import { findAsset } from "@/app/lib/assets";
+import AssetView from "@/app/components/markets/AssetView";
+import { MutedText } from "@/app/components/ui";
 
 type Props = { params: Promise<{ ticker: string }> };
 
@@ -11,15 +12,15 @@ export default async function AssetPage({ params }: Props) {
 
   if (!asset) {
     return (
-      <main style={{ padding: "2rem", maxWidth: 960, margin: "0 auto" }}>
+      <main className="page">
         <Link href="/marches" className="back-link">← Marchés</Link>
-        <p style={{ color: "#888", marginTop: "2rem" }}>Asset inconnu : {decoded}</p>
+        <div style={{ marginTop: "2rem" }}><MutedText>Actif inconnu : {decoded}</MutedText></div>
       </main>
     );
   }
 
   return (
-    <main style={{ padding: "2rem", maxWidth: 960, margin: "0 auto" }}>
+    <main className="page">
       <Link href="/marches" className="back-link">← Marchés</Link>
 
       <div style={{ marginTop: "1.5rem", marginBottom: "2rem" }}>

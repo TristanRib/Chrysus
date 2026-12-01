@@ -1,33 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { API_BASE } from "../lib/constants";
-import EventExplanation from "../components/EventExplanation";
+import { useMemo, useState } from "react";
+import { ACCENT_COLOR } from "@/app/lib/constants";
+import { useApi } from "@/app/lib/api";
+import EventExplanation from "@/app/components/events/EventExplanation";
+import NextDecisionCard, { CENTRAL_BANKS } from "@/app/components/events/NextDecisionCard";
+import EventTitle from "@/app/components/events/EventTitle";
+import { ErrorText, MutedText, PageHeader } from "@/app/components/ui";
 import {
   COUNTRIES, IMPACTS, SOURCE_LABELS,
-  dayKey, daysUntil, formatDay, formatTime, relativeDay,
+  dayKey, formatDay, formatTime,
   type CalendarEvent, type CalendarResponse, type Impact,
-} from "../lib/calendar";
+} from "@/app/lib/calendar";
 
 const IMPACT_ORDER: Impact[] = ["high", "medium", "low"];
 
-const CENTRAL_BANKS = [
-  { country: "USD", name: "Réserve fédérale", short: "Fed" },
-  { country: "EUR", name: "Banque centrale européenne", short: "BCE" },
-];
-
 export default function CalendarPage() {
-  const [data, setData]           = useState<CalendarResponse | null>(null);
-  const [error, setError]         = useState(false);
+  const { data, error }           = useApi<CalendarResponse>("/calendar");
   const [impacts, setImpacts]     = useState<Set<Impact>>(new Set(["high", "medium"]));
   const [countries, setCountries] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    fetch(`${API_BASE}/calendar`)
-      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(setData)
-      .catch(() => setError(true));
-  }, []);
 
   const today = dayKey(new Date());
 
@@ -51,19 +42,10 @@ export default function CalendarPage() {
   const failing = Object.entries(data?.sources ?? {}).filter(([, s]) => !s.ok).map(([k]) => SOURCE_LABELS[k] ?? k);
 
   return (
-    <main style={{ padding: "2rem", maxWidth: 960, margin: "0 auto" }}>
-      <div style={{ marginBottom: "2rem" }}>
-        <h1 style={{ fontSize: "1.5rem", fontWeight: 700 }}>Calendrier</h1>
-        <p style={{ color: "#555", fontSize: "0.8rem", marginTop: "0.25rem" }}>
-          Événements susceptibles de faire bouger les marchés · heures de Paris
-        </p>
-      </div>
+    <main className="page">
+      <PageHeader title="Calendrier" subtitle="Événements susceptibles de faire bouger les marchés · heures de Paris" />
 
-      {error && (
-        <p style={{ color: "#555", fontSize: "0.875rem" }}>
-          Impossible de charger le calendrier. L’API est-elle démarrée ?
-        </p>
-      )}
+      {error && <ErrorText>Impossible de charger le calendrier. L’API est-elle démarrée ?</ErrorText>}
 
       {!data && !error && <CalendarSkeleton />}
 
@@ -101,7 +83,7 @@ export default function CalendarPage() {
           )}
 
           {days.length === 0 && (
-            <p style={{ color: "#555", fontSize: "0.875rem" }}>Aucun événement pour ces filtres.</p>
+            <MutedText>Aucun événement pour ces filtres.</MutedText>
           )}
 
           <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
@@ -141,36 +123,11 @@ function toggle<T>(set: Set<T>, value: T): Set<T> {
   return next;
 }
 
-function NextDecisionCard({ country, name, short, events, today }: {
-  country: string; name: string; short: string; events: CalendarEvent[]; today: string;
-}) {
-  const next = events.find((e) => e.country === country && e.category === "central_bank" && e.impact === "high");
-  const key  = next && dayKey(new Date(next.datetime));
-  return (
-    <div className="cal-cb-card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={{ fontSize: "0.72rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", color: "#666" }}>
-          {COUNTRIES[country].flag} {short}
-        </span>
-        {key && <span style={{ fontSize: "0.75rem", color: "#f5c842" }}>{relativeDay(daysUntil(key, today))}</span>}
-      </div>
-      <span style={{ fontSize: "0.8rem", color: "#888" }}>Prochaine décision · {name}</span>
-      {next && key ? (
-        <span style={{ fontSize: "1.1rem", fontWeight: 600, textTransform: "capitalize" }}>
-          {formatDay(key)} <span style={{ color: "#666", fontWeight: 400, fontSize: "0.9rem" }}>· {formatTime(next.datetime)}</span>
-        </span>
-      ) : (
-        <span style={{ fontSize: "0.875rem", color: "#555" }}>Date non publiée</span>
-      )}
-    </div>
-  );
-}
-
 function DaySection({ dayKey: key, events, today }: { dayKey: string; events: CalendarEvent[]; today: string }) {
   const isToday = key === today;
   return (
     <section>
-      <h2 className="cal-day-title" style={{ color: isToday ? "#f5c842" : "#888" }}>
+      <h2 className="cal-day-title" style={{ color: isToday ? ACCENT_COLOR : "#888" }}>
         {formatDay(key)}{isToday && " · aujourd’hui"}
       </h2>
       <div className="cal-list">
@@ -191,7 +148,6 @@ function EventRow({ event: e }: { event: CalendarEvent }) {
   const [open, setOpen] = useState(false);
   const country = COUNTRIES[e.country] ?? { flag: "", label: e.country };
   const past    = new Date(e.datetime).getTime() < Date.now();
-  const isCb    = e.category === "central_bank";
   return (
     <div className="cal-item">
       <button
@@ -204,11 +160,7 @@ function EventRow({ event: e }: { event: CalendarEvent }) {
       >
         <span className="cal-row__time">{e.all_day ? "Journée" : formatTime(e.datetime)}</span>
         <span className="cal-row__country" title={country.label}>{country.flag} {e.country}</span>
-        <span className="cal-row__title">
-          <span className="cal-dot" style={{ background: IMPACTS[e.impact].color }} title={`Impact ${IMPACTS[e.impact].label.toLowerCase()}`} />
-          <span style={{ color: isCb ? "#f5c842" : "#ccc", fontWeight: isCb ? 600 : 400 }}>{e.title}</span>
-          <span className="cal-row__chevron" aria-hidden>{open ? "−" : "+"}</span>
-        </span>
+        <EventTitle event={e} open={open} />
         <span className="cal-row__num" title="Prévision">{e.forecast ?? ""}</span>
         <span className="cal-row__num cal-row__num--muted" title="Précédent">{e.previous ?? ""}</span>
       </button>

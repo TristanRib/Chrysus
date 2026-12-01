@@ -1,10 +1,8 @@
 import json
-from types import SimpleNamespace
 
 import pytest
 
 import event_explainer as ex
-import main
 
 ALLOWED = {"gold", "eurusd", "usdjpy"}
 
@@ -43,27 +41,21 @@ def test_prompt_lists_allowed_assets():
     assert "« CPI m/m »" in prompt and "États-Unis" in prompt and "- gold : gold (GC=F)" in prompt
 
 
-class FakeGroq:
-    def __init__(self, content):
-        self.calls = 0
-        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
-        self._content = content
-
-    def _create(self, **kwargs):
-        self.calls += 1
-        assert kwargs["response_format"] == {"type": "json_object"}
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=self._content))])
-
-
 @pytest.fixture
-def groq(monkeypatch):
-    fake = FakeGroq(json.dumps(GOOD))
-    monkeypatch.setattr(main, "_groq_client", fake)
-    monkeypatch.setattr(ex, "_cache", {})
-    return fake
+def model(groq):
+    """Faux modèle : renvoie `model["content"]` et compte les appels."""
+    state = {"content": json.dumps(GOOD), "calls": 0}
+
+    def create(**kwargs):
+        state["calls"] += 1
+        assert kwargs["response_format"] == {"type": "json_object"}
+        return state["content"]
+
+    groq(create)
+    return state
 
 
-def test_explain_endpoint(client, groq):
+def test_explain_endpoint(client, model):
     params = {"title": "Non-Farm Employment Change", "country": "USD", "category": "macro"}
     r = client.get("/calendar/explain", params=params)
     assert r.status_code == 200
@@ -75,11 +67,11 @@ def test_explain_endpoint(client, groq):
     assert "origin" in r.headers["vary"].lower()
 
     client.get("/calendar/explain", params=params)
-    assert groq.calls == 1  # deuxième appel servi par le cache
+    assert model["calls"] == 1  # deuxième appel servi par le cache
 
 
-def test_explain_endpoint_bad_model_output(client, groq):
-    groq._content = "désolé"
+def test_explain_endpoint_bad_model_output(client, model):
+    model["content"] = "désolé"
     r = client.get("/calendar/explain", params={"title": "CPI", "country": "USD"})
     assert r.status_code == 502
     assert "vercel-cdn-cache-control" not in r.headers
@@ -91,10 +83,10 @@ def test_explain_endpoint_bad_model_output(client, groq):
     {"title": "CPI", "country": "XXX"},
     {"title": "CPI", "country": "USD", "category": "autre"},
 ])
-def test_explain_endpoint_validation(client, groq, params):
+def test_explain_endpoint_validation(client, model, params):
     assert client.get("/calendar/explain", params=params).status_code == 400
 
 
-def test_explain_without_groq_key(client, monkeypatch):
-    monkeypatch.setattr(main, "_groq_client", None)
+def test_explain_without_groq_key(client, groq):
+    groq(None)
     assert client.get("/calendar/explain", params={"title": "CPI", "country": "USD"}).status_code == 503

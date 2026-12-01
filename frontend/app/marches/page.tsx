@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ASSETS, CATEGORIES, type Category } from "../lib/assets";
-import { CATEGORY_COLORS } from "../lib/constants";
-import CompareView from "../components/CompareView";
+import { ASSETS, CATEGORIES, type Category } from "@/app/lib/assets";
+import { CATEGORY_COLORS } from "@/app/lib/constants";
+import CompareView from "@/app/components/markets/CompareView";
+import { PageHeader } from "@/app/components/ui";
 
 type Mode = "explorer" | "comparer";
 
@@ -15,10 +16,8 @@ export default function MarchesPage() {
   const color  = CATEGORY_COLORS[active];
 
   return (
-    <main style={{ padding: "2rem", maxWidth: 960, margin: "0 auto" }}>
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "2rem" }}>
-        <h1 style={{ fontSize: "1.5rem", fontWeight: 600 }}>Marchés</h1>
+    <main className="page">
+      <PageHeader title="Marchés">
 
         <div style={{ display: "flex", border: "1px solid #222", borderRadius: 8, overflow: "hidden" }}>
           {(["explorer", "comparer"] as Mode[]).map((m) => (
@@ -36,7 +35,7 @@ export default function MarchesPage() {
             </button>
           ))}
         </div>
-      </div>
+      </PageHeader>
 
       {mode === "explorer" && (
         <>

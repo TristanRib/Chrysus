@@ -16,22 +16,32 @@ Centre d'information sur les marchés financiers — calendrier des événements
 
 ```
 chrysus/
-├── api/                      # FastAPI — déployée seule sur Vercel (api/vercel.json)
-│   ├── main.py
-│   ├── calendar_sources.py   # Sources du calendrier
-│   ├── event_explainer.py    # Explications IA des événements
-│   ├── tests/
+├── api/                        # FastAPI — déployée seule sur Vercel (api/vercel.json)
+│   ├── main.py                 # Création de l'app, CORS, inclusion des routers
+│   ├── settings.py             # Configuration (.env)
+│   ├── http_cache.py           # Durées de cache + en-têtes CDN
+│   ├── llm.py                  # Client Groq et choix des modèles
+│   ├── markets.py              # /commodities, /forex, /snapshot, /commentary
+│   ├── nations.py              # /nations (FMI)
+│   ├── events.py               # /calendar, /calendar/explain
+│   ├── calendar_sources.py     # Sources du calendrier (Forex Factory, Fed, BCE)
+│   ├── event_explainer.py      # Explications IA des événements
+│   ├── tests/                  # Un fichier de test par module
 │   ├── requirements.txt
 │   └── requirements-dev.txt
-└── frontend/                 # Next.js App Router
+└── frontend/                   # Next.js App Router
     └── app/
-        ├── dashboard/        # Variations 24h de tous les actifs
-        ├── calendrier/       # Événements à venir
-        ├── marches/          # Explorer + Comparer
-        │   └── [ticker]/     # Graphique + analyse IA par actif
-        ├── nations/          # Indicateurs macro FMI
+        ├── page.tsx            # Tableau de bord (accueil)
+        ├── calendrier/         # Événements à venir
+        ├── marches/            # Explorer + Comparer
+        │   └── [ticker]/       # Graphique + analyse IA par actif
+        ├── nations/            # Indicateurs macro FMI
         ├── components/
-        └── lib/              # assets.ts (référentiel), constants.ts, utils.ts
+        │   ├── ui/             # Briques génériques (PageHeader, squelettes, ChangeTag…)
+        │   ├── layout/         # Header
+        │   ├── markets/        # Graphiques, comparaison, analyse IA
+        │   └── events/         # Explication, carte « prochaine décision »…
+        └── lib/                # api.ts (useApi), assets.ts (référentiel), calendar.ts, constants.ts, format.ts
 ```
 
 ## Configuration

@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import PeriodSelector from "./PeriodSelector";
-import { API_BASE, CHART_STYLE, COMPARE_PALETTE, type Period } from "../lib/constants";
-import { ASSETS, CATEGORIES, type Asset, type Category } from "../lib/assets";
+import PeriodSelector from "@/app/components/ui/PeriodSelector";
+import { CHART_STYLE, COMPARE_PALETTE, type Period } from "@/app/lib/constants";
+import { fetchApi } from "@/app/lib/api";
+import { ASSETS, CATEGORIES, type Asset, type Category } from "@/app/lib/assets";
 
 type DataPoint   = { date: string; close: number };
 type SelectedItem = { asset: Asset; color: string };
@@ -53,9 +54,8 @@ export default function CompareView() {
     setLoading(true);
     Promise.all(
       selected.map((item) =>
-        fetch(`${API_BASE}${item.asset.apiPath}?period=${period}`)
-          .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
-          .then((j) => ({ item, data: j.data as DataPoint[] }))
+        fetchApi<{ data: DataPoint[] }>(`${item.asset.apiPath}?period=${period}`)
+          .then((j) => ({ item, data: j.data }))
           .catch(() => ({ item, data: [] as DataPoint[] }))
       )
     ).then((results) => { setChartData(mergeNormalized(results)); setLoading(false); });
