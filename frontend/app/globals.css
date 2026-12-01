@@ -151,22 +151,6 @@ body {
   color: #e5e5e5;
 }
 
-.btn-switch {
-  background: none;
-  border: 1px solid #333;
-  border-radius: 5px;
-  cursor: pointer;
-  font-size: 0.72rem;
-  color: #888;
-  padding: 0.2rem 0.6rem;
-  transition: color 0.15s, border-color 0.15s;
-}
-
-.btn-switch:hover {
-  color: #e5e5e5;
-  border-color: #555;
-}
-
 .btn-regen {
   background: none;
   border: none;
@@ -308,4 +292,226 @@ body {
 
 .back-link:hover {
   color: #e5e5e5;
+}
+
+/* ── Calendrier ──────────────────────────────────────── */
+.cal-cb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.1rem 1.25rem;
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 10px;
+}
+
+.cal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid #262626;
+  background: transparent;
+  color: #666;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.cal-chip:hover {
+  color: #e5e5e5;
+  border-color: #444;
+}
+
+.cal-chip--active {
+  color: #e5e5e5;
+  border-color: #444;
+  background: #161616;
+}
+
+.cal-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.cal-day-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  margin-bottom: 0.6rem;
+}
+
+.cal-coverage-note {
+  font-size: 0.78rem;
+  color: #555;
+  padding: 0.75rem 0 1.5rem;
+  border-top: 1px dashed #222;
+}
+
+.cal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: #161616;
+  border: 1px solid #1a1a1a;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.cal-row {
+  display: grid;
+  grid-template-columns: 56px 72px 1fr 72px 72px;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1.1rem;
+  background: #0f0f0f;
+  font-size: 0.85rem;
+}
+
+.cal-item {
+  background: #0f0f0f;
+}
+
+button.cal-row {
+  width: 100%;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+button.cal-row:hover,
+.cal-row--open {
+  background: #141414;
+}
+
+.cal-row__chevron {
+  margin-left: auto;
+  color: #444;
+  font-size: 0.9rem;
+}
+
+.cal-explain {
+  padding: 1rem 1.25rem 1.25rem calc(56px + 72px + 1.5rem + 1.1rem);
+  background: #121212;
+  border-top: 1px solid #1a1a1a;
+}
+
+.cal-explain__text {
+  font-size: 0.875rem;
+  color: #ccc;
+  line-height: 1.6;
+  margin-bottom: 0.5rem;
+  max-width: 640px;
+}
+
+.cal-explain__figures {
+  font-size: 0.8rem;
+  color: #666;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.cal-explain__figures strong {
+  color: #ccc;
+  font-family: monospace;
+  font-weight: 600;
+}
+
+.cal-explain__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.cal-explain__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.75rem 0.9rem;
+  background: #0d0d0d;
+  border: 1px solid #1e1e1e;
+  border-radius: 8px;
+}
+
+.cal-explain__label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #666;
+}
+
+.cal-explain__asset {
+  color: #f5c842;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.cal-explain__asset:hover {
+  text-decoration: underline;
+}
+
+.cal-row--head {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  background: #0d0d0d;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #555;
+}
+
+.cal-row--head .cal-row__num {
+  font-family: inherit;
+  color: #555;
+}
+
+.cal-row__time {
+  color: #888;
+  font-family: monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-row__country {
+  color: #888;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.cal-row__title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.cal-row__num {
+  text-align: right;
+  font-family: monospace;
+  font-variant-numeric: tabular-nums;
+  color: #ccc;
+}
+
+.cal-row__num--muted {
+  color: #555;
+}
+
+@media (max-width: 640px) {
+  .cal-row {
+    grid-template-columns: 48px 1fr;
+    row-gap: 0.25rem;
+  }
+  .cal-row__country { grid-column: 2; grid-row: 1; }
+  .cal-row__title   { grid-column: 1 / -1; }
+  .cal-row__num     { display: none; }
+  .cal-explain      { padding: 1rem 1.1rem 1.25rem; }
+  .cal-row--head    { display: none; }
 }

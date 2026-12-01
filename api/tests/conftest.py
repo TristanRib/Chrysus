@@ -23,6 +23,12 @@ class FakeTicker:
         return pd.DataFrame({"Close": self.closes}, index=index)
 
 
+@pytest.fixture(autouse=True)
+def reset_caches(monkeypatch):
+    monkeypatch.setattr(main, "_snapshot_cache", {"data": None, "ts": 0.0})
+    monkeypatch.setattr(main, "_macro_cache", {"data": None, "ts": 0.0})
+
+
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(main.yf, "Ticker", FakeTicker)

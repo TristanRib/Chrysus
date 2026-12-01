@@ -1,6 +1,6 @@
 # Chrysus
 
-Visualiseur de marchés financiers — cours en temps réel, graphiques, comparaison multi-actifs, indicateurs macro par pays et analyses générées par IA.
+Centre d'information sur les marchés financiers — calendrier des événements (banques centrales, statistiques macro), cours en temps réel, graphiques, comparaison multi-actifs, indicateurs macro par pays et analyses générées par IA.
 
 ## Stack
 
@@ -9,7 +9,8 @@ Visualiseur de marchés financiers — cours en temps réel, graphiques, compara
 | Frontend  | Next.js 15 (App Router), React 19, Recharts   |
 | API       | FastAPI                                       |
 | Données   | Yahoo Finance (yfinance), FMI (DataMapper)    |
-| IA        | Groq (llama-3.1-8b-instant, compound-mini)    |
+| Calendrier| Forex Factory (JSON), Fed et BCE (scraping)   |
+| IA        | Groq (qwen3.8-27b, gpt-oss-120b)              |
 
 ## Structure
 
@@ -17,12 +18,15 @@ Visualiseur de marchés financiers — cours en temps réel, graphiques, compara
 chrysus/
 ├── api/                      # FastAPI — déployée seule sur Vercel (api/vercel.json)
 │   ├── main.py
+│   ├── calendar_sources.py   # Sources du calendrier
+│   ├── event_explainer.py    # Explications IA des événements
 │   ├── tests/
 │   ├── requirements.txt
 │   └── requirements-dev.txt
 └── frontend/                 # Next.js App Router
     └── app/
         ├── dashboard/        # Variations 24h de tous les actifs
+        ├── calendrier/       # Événements à venir
         ├── marches/          # Explorer + Comparer
         │   └── [ticker]/     # Graphique + analyse IA par actif
         ├── nations/          # Indicateurs macro FMI
@@ -82,14 +86,13 @@ Base URL : `http://localhost:8000`
 |-----------------------------------------|-----------------------------------------------|--------------------------------------------------|
 | `GET /commodities/{asset}`              | Historique des clôtures                       | `/commodities/gold?period=1mo`                   |
 | `GET /forex/{pair}`                     | Historique des clôtures                       | `/forex/eurusd?period=3mo`                       |
-| `GET /crypto/{coin}`                    | Historique des clôtures                       | `/crypto/bitcoin?period=1y`                      |
 | `GET /snapshot`                         | Prix et variation 24h de tous les actifs      | `/snapshot`                                      |
+| `GET /calendar`                        | Événements à venir (défaut : J-1 → J+90)      | `/calendar?start=2026-12-01&end=2027-03-31`      |
+| `GET /calendar/explain`                | Explication IA d'un événement (cache 30 j)    | `/calendar/explain?title=CPI%20m/m&country=USD&category=macro` |
 | `GET /nations`                          | Indicateurs macro FMI (cache 1h)              | `/nations`                                       |
-| `GET /commentary/{category}/{asset}`    | Analyse IA du mouvement de prix               | `/commentary/crypto/bitcoin?period=1mo&mode=quick` |
+| `GET /commentary/{category}/{asset}`    | Analyse IA du mouvement de prix               | `/commentary/forex/eurusd?period=1mo` |
 
 **Paramètre `period`** : `1d` `5d` `1mo` `3mo` `6mo` `1y` (défaut `1mo`)
-
-**Paramètre `mode`** (`/commentary`) : `quick` (analyse courte, llama-3.1-8b) ou `detailed` (recherche d'actualité, compound-mini)
 
 **Actifs disponibles**
 
@@ -97,9 +100,10 @@ Base URL : `http://localhost:8000`
 |---------------|---------------------------------------------------------|
 | `commodities` | `gold` `silver` `oil` `gas` `copper` `wheat`            |
 | `forex`       | `eurusd` `gbpusd` `usdjpy` `usdchf` `audusd` `usdcad`   |
-| `crypto`      | `bitcoin` `ethereum` `solana` `bnb` `ripple` `cardano`  |
 
 > Le référentiel est défini deux fois : `REGISTRY` dans [api/main.py](api/main.py) et `ASSETS` dans [frontend/app/lib/assets.ts](frontend/app/lib/assets.ts). Ajouter un actif aux deux ; le test `tests/test_assets_sync.py` échoue s'ils divergent.
+
+**`/calendar`** — `{ events, sources, macro_coverage }`. Chaque événement : `datetime` (ISO UTC), `title`, `country` (code devise : `USD`, `EUR`… ou `All`), `category` (`central_bank` `macro` `speech` `holiday`), `impact` (`high` `medium` `low`), `forecast`, `previous`, `source`. Les statistiques macro ne couvrent que la semaine en cours (`macro_coverage`) ; les décisions Fed et BCE sont connues plus d'un an à l'avance.
 
 **`/nations`** — 12 pays, indicateurs : `gdp_growth`, `cpi`, `unemployment`, `debt_gdp`, `current_account` (`{ value, year }` ou `null`).
 

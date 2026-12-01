@@ -1,14 +1,18 @@
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from pathlib import Path
 
 import requests
 import yfinance as yf
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
+
+from calendar_sources import CALENDAR_TTL, RETRY_AFTER, get_calendar
+from event_explainer import ExplanationError, explain_event
 
 load_dotenv(Path(__file__).parent.parent / ".env")
 
@@ -17,14 +21,50 @@ app = FastAPI()
 _groq_key    = os.environ.get("GROQ_KEY", "")
 _groq_client = Groq(api_key=_groq_key) if _groq_key else None
 
+DEFAULT_FRONTEND_URL = "http://localhost:3000"
+
+
+def frontend_origin(value: str | None) -> str:
+    """Origine autorisée par CORS. Une valeur vide ou invalide (ex. un commentaire lu comme valeur
+    dans le .env) bloquerait toutes les requêtes du navigateur : on retombe alors sur le défaut."""
+    value = (value or "").strip().rstrip("/")
+    return value if value.startswith(("http://", "https://")) else DEFAULT_FRONTEND_URL
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.environ.get("FRONTEND_URL", "http://localhost:3000")],
+    allow_origins=[frontend_origin(os.environ.get("FRONTEND_URL"))],
     allow_methods=["GET"],
     allow_headers=["*"],
 )
 
 VALID_PERIODS = {"1d", "5d", "1mo", "3mo", "6mo", "1y"}
+
+
+# ── Cache ─────────────────────────────────────────────────────────────────────
+# Quatre durées selon la nature de la donnée, appliquées à l'identique en mémoire et sur le CDN.
+CACHE_MARKET           = 60             # prix et historiques
+CACHE_CALENDAR         = CALENDAR_TTL   # 1 h (calendar_sources)
+CACHE_CALENDAR_PARTIAL = RETRY_AFTER    # 10 min si une source du calendrier a échoué
+CACHE_SLOW             = 86400          # données annuelles du FMI
+CACHE_FROZEN           = 30 * 86400     # explications d'événements (ne dépendent pas de l'actualité)
+CACHE_STALE            = 86400          # durée pendant laquelle le CDN peut servir une réponse périmée
+
+
+def cdn_cache(response: Response, seconds: int) -> None:
+    """Cache partagé sur le CDN Vercel uniquement (toutes instances confondues).
+
+    - stale-while-revalidate : à expiration, le visiteur reçoit l'ancienne réponse pendant le recalcul.
+    - stale-if-error : si l'API plante, le CDN continue de servir la dernière réponse valide.
+    - Pas de cache navigateur : le CDN répond déjà vite, et un second cache ajouterait son retard
+      à celui du CDN sans pouvoir être vidé à distance.
+    - Vary: Origin évite de resservir au navigateur une réponse obtenue sans en-tête CORS.
+    """
+    response.headers["Vercel-CDN-Cache-Control"] = (
+        f"max-age={seconds}, stale-while-revalidate={CACHE_STALE}, stale-if-error={CACHE_STALE}"
+    )
+    response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+    response.headers["Vary"] = "Origin"
 
 COMMODITIES: dict[str, str] = {
     "gold":   "GC=F",
@@ -44,19 +84,9 @@ FOREX: dict[str, str] = {
     "usdcad": "USDCAD=X",
 }
 
-CRYPTO: dict[str, str] = {
-    "bitcoin":  "BTC-USD",
-    "ethereum": "ETH-USD",
-    "solana":   "SOL-USD",
-    "bnb":      "BNB-USD",
-    "ripple":   "XRP-USD",
-    "cardano":  "ADA-USD",
-}
-
 REGISTRY: dict[str, dict[str, str]] = {
     "commodities": COMMODITIES,
     "forex":       FOREX,
-    "crypto":      CRYPTO,
 }
 
 
@@ -82,22 +112,21 @@ def fetch_history(ticker: str, period: str) -> list[dict]:
     ]
 
 
+def history_response(response: Response, category: str, asset: str, period: str) -> dict:
+    ticker = resolve_ticker(category, asset)
+    data   = fetch_history(ticker, period)
+    cdn_cache(response, CACHE_MARKET)
+    return {"ticker": ticker, "asset": asset, "period": period, "data": data}
+
+
 @app.get("/commodities/{asset}")
-def get_commodity(asset: str, period: str = "1mo"):
-    ticker = resolve_ticker("commodities", asset)
-    return {"ticker": ticker, "asset": asset, "period": period, "data": fetch_history(ticker, period)}
+def get_commodity(response: Response, asset: str, period: str = "1mo"):
+    return history_response(response, "commodities", asset, period)
 
 
 @app.get("/forex/{pair}")
-def get_forex(pair: str, period: str = "1mo"):
-    ticker = resolve_ticker("forex", pair)
-    return {"ticker": ticker, "asset": pair, "period": period, "data": fetch_history(ticker, period)}
-
-
-@app.get("/crypto/{coin}")
-def get_crypto(coin: str, period: str = "1mo"):
-    ticker = resolve_ticker("crypto", coin)
-    return {"ticker": ticker, "asset": coin, "period": period, "data": fetch_history(ticker, period)}
+def get_forex(response: Response, pair: str, period: str = "1mo"):
+    return history_response(response, "forex", pair, period)
 
 
 MACRO_COUNTRIES = [
@@ -125,53 +154,58 @@ MACRO_INDICATORS: dict[str, str] = {
 
 _IMF_BASE = "https://www.imf.org/external/datamapper/api/v1"
 _macro_cache: dict = {"data": None, "ts": 0.0}
-_MACRO_TTL = 3600
 
 
-def _fetch_imf(country_code: str, imf_indicator: str) -> dict | None:
+def latest_imf_value(values: dict, current_year: int) -> dict | None:
+    """Dernière valeur non nulle jusqu'à l'année en cours (le FMI publie aussi des projections)."""
+    for year in sorted(values, reverse=True):
+        if int(year) <= current_year and values[year] is not None:
+            return {"value": round(float(values[year]), 1), "year": str(year)}
+    return None
+
+
+def _fetch_imf_indicator(imf_indicator: str) -> dict[str, dict]:
+    """Un appel par indicateur : le FMI renvoie de toute façon tous les pays (filtre pays ignoré)."""
     try:
-        r = requests.get(f"{_IMF_BASE}/{imf_indicator}/{country_code}", timeout=10)
+        r = requests.get(f"{_IMF_BASE}/{imf_indicator}", timeout=15)
         r.raise_for_status()
-        values: dict = r.json().get("values", {}).get(imf_indicator, {}).get(country_code, {})
-        if not values:
-            return None
-        current_year = int(time.strftime("%Y"))
-        for year in sorted(values.keys(), reverse=True):
-            if int(year) > current_year:
-                continue
-            v = values[year]
-            if v is not None:
-                return {"value": round(float(v), 1), "year": str(year)}
-        return None
-    except Exception:
-        return None
+        return r.json().get("values", {}).get(imf_indicator, {})
+    except Exception:  # FMI injoignable : indicateur manquant plutôt qu'erreur
+        return {}
 
 
 @app.get("/nations")
-def get_nations():
+def get_nations(response: Response):
     now = time.time()
-    if _macro_cache["data"] and now - _macro_cache["ts"] < _MACRO_TTL:
+    if _macro_cache["data"] and now - _macro_cache["ts"] < CACHE_SLOW:
+        cdn_cache(response, CACHE_SLOW)
         return _macro_cache["data"]
 
-    country_map = {c["code"]: {**c, "indicators": {}} for c in MACRO_COUNTRIES}
-    tasks = [
-        (c["code"], ind_key, imf_code)
-        for c in MACRO_COUNTRIES
-        for ind_key, imf_code in MACRO_INDICATORS.items()
-    ]
+    # 5 appels (un par indicateur) au lieu de 60 (pays × indicateurs) : mesuré 0,7 s contre 8 s
+    with ThreadPoolExecutor(max_workers=len(MACRO_INDICATORS)) as executor:
+        by_indicator = dict(zip(
+            MACRO_INDICATORS,
+            executor.map(_fetch_imf_indicator, MACRO_INDICATORS.values()),
+            strict=True,
+        ))
 
-    with ThreadPoolExecutor(max_workers=min(len(tasks), 20)) as executor:
-        future_map = {
-            executor.submit(_fetch_imf, country_code, imf_code): (country_code, ind_key)
-            for country_code, ind_key, imf_code in tasks
+    current_year = int(time.strftime("%Y"))
+    country_map  = {
+        c["code"]: {
+            **c,
+            "indicators": {
+                key: latest_imf_value(by_indicator[key].get(c["code"], {}), current_year)
+                for key in MACRO_INDICATORS
+            },
         }
-        for future in as_completed(future_map):
-            country_code, ind_key = future_map[future]
-            country_map[country_code]["indicators"][ind_key] = future.result()
+        for c in MACRO_COUNTRIES
+    }
 
     result = [country_map[c["code"]] for c in MACRO_COUNTRIES]
-    _macro_cache["data"] = result
-    _macro_cache["ts"] = now
+    if any(v for c in result for v in c["indicators"].values()):  # FMI injoignable : on ne fige rien
+        _macro_cache["data"] = result
+        _macro_cache["ts"] = now
+        cdn_cache(response, CACHE_SLOW)
     return result
 
 
@@ -194,30 +228,36 @@ def _fetch_asset_snapshot(category: str, asset_key: str, ticker: str) -> dict | 
         return None
 
 
+_snapshot_cache: dict = {"data": None, "ts": 0.0}
+
+
 @app.get("/snapshot")
-def get_snapshot():
-    tasks = [
-        (category, asset_key, ticker)
+def get_snapshot(response: Response):
+    now = time.time()
+    if _snapshot_cache["data"] and now - _snapshot_cache["ts"] < CACHE_MARKET:
+        cdn_cache(response, CACHE_MARKET)
+        return _snapshot_cache["data"]
+
+    # Séquentiel volontairement : yfinance se bloque en multi-thread (mesuré : 1,1 s contre 6,3 s)
+    results = [
+        item
         for category, assets in REGISTRY.items()
         for asset_key, ticker in assets.items()
+        if (item := _fetch_asset_snapshot(category, asset_key, ticker))
     ]
-    results = []
-    with ThreadPoolExecutor(max_workers=10) as executor:
-        futures = {executor.submit(_fetch_asset_snapshot, *t): t for t in tasks}
-        for future in as_completed(futures):
-            item = future.result()
-            if item:
-                results.append(item)
+    if results:
+        _snapshot_cache["data"] = results
+        _snapshot_cache["ts"] = now
+        cdn_cache(response, CACHE_MARKET)
     return results
 
 
-COMMENTARY_MODES = {"quick", "detailed"}
+# Modèle disponible chez Groq (vérifier avec client.models.list() : Groq retire régulièrement des modèles)
+COMMENTARY_MODEL = "qwen/qwen3.8-27b"
+
 
 @app.get("/commentary/{category}/{asset}")
-def get_commentary(category: str, asset: str, period: str = "1mo", mode: str = "quick"):
-    if mode not in COMMENTARY_MODES:
-        raise HTTPException(400, f"mode must be one of {COMMENTARY_MODES}")
-
+def get_commentary(category: str, asset: str, period: str = "1mo"):
     if not _groq_client:
         raise HTTPException(503, "GROQ_KEY not configured")
 
@@ -230,43 +270,75 @@ def get_commentary(category: str, asset: str, period: str = "1mo", mode: str = "
     high       = max(p["close"] for p in data)
     low        = min(p["close"] for p in data)
 
-    base = (
+    prompt = (
         f"Le prix de {asset} ({ticker}) a évolué de {change_pct:+.2f}% sur la période {period} "
-        f"(de {first:,.2f} à {latest:,.2f}, plus haut {high:,.2f}, plus bas {low:,.2f})."
+        f"(de {first:,.2f} à {latest:,.2f}, plus haut {high:,.2f}, plus bas {low:,.2f}).\n\n"
+        f"Tu es un analyste financier. Analyse ce mouvement en 2-3 phrases. "
+        f"Appuie-toi sur ta connaissance des marchés, des facteurs macro et de l'historique de cet actif. "
+        f"Sois direct. Sans titre ni markdown."
     )
-
-    if mode == "quick":
-        model  = "llama-3.1-8b-instant"
-        prompt = (
-            f"{base}\n\n"
-            f"Tu es un analyste financier. Analyse ce mouvement en 2-3 phrases. "
-            f"Appuie-toi sur ta connaissance des marchés, des facteurs macro et de l'historique de cet actif. "
-            f"Sois direct. Sans titre ni markdown."
-        )
-    else:
-        model  = "groq/compound-mini"
-        prompt = (
-            f"{base}\n\n"
-            f"Recherche les événements récents — actualité économique, décisions de banques centrales, "
-            f"tensions géopolitiques, données macro — qui expliquent ce mouvement. "
-            f"Cite les faits concrets que tu trouves. "
-            f"Si tu ne trouves rien de pertinent, dis-le en une phrase. "
-            f"Ne spécule pas. 2-3 phrases max, sans titre ni markdown."
-        )
 
     try:
         completion = _groq_client.chat.completions.create(
-            model=model,
+            model=COMMENTARY_MODEL,
             messages=[{"role": "user", "content": prompt}],
-            **({"max_tokens": 250, "temperature": 0.3} if mode == "quick" else {}),
+            max_tokens=250,
+            temperature=0.3,
         )
     except Exception as e:
         status = getattr(e, "status_code", 500)
         raise HTTPException(status, f"Groq error: {type(e).__name__}") from e
 
     return {
-        "commentary": completion.choices[0].message.content.strip(),
+        "commentary": (completion.choices[0].message.content or "").strip(),
         "asset": asset,
         "period": period,
-        "mode": mode,
     }
+
+
+CALENDAR_MAX_DAYS = 400
+
+
+
+@app.get("/calendar")
+def get_calendar_events(response: Response, start: date | None = None, end: date | None = None):
+    start = start or date.today() - timedelta(days=1)
+    end   = end or start + timedelta(days=90)
+    if end < start or (end - start).days > CALENDAR_MAX_DAYS:
+        raise HTTPException(400, f"end doit suivre start, sur {CALENDAR_MAX_DAYS} jours maximum")
+    result   = get_calendar(start, end)
+    complete = all(s["ok"] for s in result.get("sources", {}).values())
+    # Le cache protège Forex Factory (HTTP 429) ; une réponse incomplète est gardée moins longtemps
+    cdn_cache(response, CACHE_CALENDAR if complete else CACHE_CALENDAR_PARTIAL)
+    return result
+
+
+EXPLAIN_COUNTRIES  = {"USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "CNY", "All"}
+EXPLAIN_CATEGORIES = {"central_bank", "macro", "speech", "holiday"}
+
+
+@app.get("/calendar/explain")
+def get_event_explanation(response: Response, title: str, country: str, category: str = "macro"):
+    title = title.strip()
+    if not title or len(title) > 120:
+        raise HTTPException(400, "title requis (120 caractères max)")
+    if country not in EXPLAIN_COUNTRIES:
+        raise HTTPException(400, f"country doit être parmi {sorted(EXPLAIN_COUNTRIES)}")
+    if category not in EXPLAIN_CATEGORIES:
+        raise HTTPException(400, f"category doit être parmi {sorted(EXPLAIN_CATEGORIES)}")
+    if not _groq_client:
+        raise HTTPException(503, "GROQ_KEY not configured")
+
+    assets = {key: f"{key} ({ticker})" for cat in REGISTRY.values() for key, ticker in cat.items()}
+    try:
+        result = explain_event(_groq_client, title, country, category, assets)
+    except ExplanationError as e:
+        raise HTTPException(502, f"Réponse du modèle inexploitable : {e}") from e
+    except Exception as e:
+        status = getattr(e, "status_code", 500)
+        raise HTTPException(status, f"Groq error: {type(e).__name__}") from e
+
+    locate = {key: (cat, ticker) for cat, items in REGISTRY.items() for key, ticker in items.items()}
+    actifs = [{**a, "categorie": locate[a["cle"]][0], "ticker": locate[a["cle"]][1]} for a in result["actifs"]]
+    cdn_cache(response, CACHE_FROZEN)
+    return {**result, "actifs": actifs}

@@ -5,7 +5,7 @@ export type Asset = {
   apiPath: string;
 };
 
-export type Category = "Matières premières" | "Monnaies" | "Cryptomonnaies";
+export type Category = "Matières premières" | "Monnaies";
 
 export const ASSETS: Record<Category, Asset[]> = {
   "Matières premières": [
@@ -23,14 +23,6 @@ export const ASSETS: Record<Category, Asset[]> = {
     { ticker: "USDCHF=X", name: "Dollar / Franc suisse", symbol: "USD/CHF", apiPath: "/forex/usdchf" },
     { ticker: "AUDUSD=X", name: "Dollar australien",     symbol: "AUD/USD", apiPath: "/forex/audusd" },
     { ticker: "USDCAD=X", name: "Dollar canadien",       symbol: "USD/CAD", apiPath: "/forex/usdcad" },
-  ],
-  "Cryptomonnaies": [
-    { ticker: "BTC-USD", name: "Bitcoin",  symbol: "BTC", apiPath: "/crypto/bitcoin"  },
-    { ticker: "ETH-USD", name: "Ethereum", symbol: "ETH", apiPath: "/crypto/ethereum" },
-    { ticker: "SOL-USD", name: "Solana",   symbol: "SOL", apiPath: "/crypto/solana"   },
-    { ticker: "BNB-USD", name: "BNB",      symbol: "BNB", apiPath: "/crypto/bnb"      },
-    { ticker: "XRP-USD", name: "Ripple",   symbol: "XRP", apiPath: "/crypto/ripple"   },
-    { ticker: "ADA-USD", name: "Cardano",  symbol: "ADA", apiPath: "/crypto/cardano"  },
   ],
 };
 

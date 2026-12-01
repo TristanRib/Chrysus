@@ -11,7 +11,7 @@ type SelectedItem = { asset: Asset; color: string };
 
 const DEFAULT: SelectedItem[] = [
   { asset: ASSETS["Matières premières"][0], color: COMPARE_PALETTE[0] },
-  { asset: ASSETS["Cryptomonnaies"][0],     color: COMPARE_PALETTE[1] },
+  { asset: ASSETS["Monnaies"][0],           color: COMPARE_PALETTE[1] },
 ];
 
 function pickColor(current: SelectedItem[]): string {

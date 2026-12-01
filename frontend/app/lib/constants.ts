@@ -8,7 +8,6 @@ export type Period = (typeof PERIODS)[number];
 export const CATEGORY_COLORS: Record<Category, string> = {
   "Matières premières": "#f5c842",
   "Monnaies":           "#60a5fa",
-  "Cryptomonnaies":     "#a78bfa",
 };
 
 export const COMPARE_PALETTE = [
@@ -22,7 +21,6 @@ export const DOWN_COLOR = "#f87171";
 export const API_TO_CATEGORY: Record<string, Category> = {
   "commodities": "Matières premières",
   "forex":       "Monnaies",
-  "crypto":      "Cryptomonnaies",
 };
 
 export const CHART_STYLE = {
