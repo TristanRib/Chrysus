@@ -31,7 +31,7 @@ export default function Commentary({ apiPath, period }: Props) {
   if (status === "idle") return (
     <div style={{ marginTop: "2rem", display: "flex", gap: "0.5rem" }}>
       <button onClick={() => request("quick")}    className="btn-commentary">Analyser</button>
-      <button onClick={() => request("detailed")} className="btn-commentary">Rechercher l'actualité</button>
+      <button onClick={() => request("detailed")} className="btn-commentary">Rechercher l’actualité</button>
     </div>
   );
 
@@ -59,7 +59,7 @@ export default function Commentary({ apiPath, period }: Props) {
         <div style={{ display: "flex", gap: "0.75rem" }}>
           {(["quick", "detailed"] as Mode[]).filter(m => m !== mode).map(m => (
             <button key={m} onClick={() => request(m)} className="btn-switch">
-              {m === "quick" ? "Analyser" : "Rechercher l'actualité"}
+              {m === "quick" ? "Analyser" : "Rechercher l’actualité"}
             </button>
           ))}
           <button onClick={() => request(mode)} title="Regénérer" className="btn-regen">

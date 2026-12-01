@@ -58,7 +58,7 @@ export default function Dashboard() {
       </div>
 
       {error && (
-        <p style={{ color: "#555", fontSize: "0.875rem" }}>Impossible de charger les données. L'API est-elle démarrée ?</p>
+        <p style={{ color: "#555", fontSize: "0.875rem" }}>Impossible de charger les données. L’API est-elle démarrée ?</p>
       )}
 
       {loading ? <DashboardSkeleton /> : (

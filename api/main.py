@@ -1,13 +1,14 @@
 import os
 import time
-import requests
-from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+import requests
+import yfinance as yf
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from dotenv import load_dotenv
 from groq import Groq
-import yfinance as yf
 
 load_dotenv(Path(__file__).parent.parent / ".env")
 
@@ -77,7 +78,7 @@ def fetch_history(ticker: str, period: str) -> list[dict]:
         raise HTTPException(502, "No data returned from yfinance")
     return [
         {"date": str(i.date()), "close": round(float(c), 2)}
-        for i, c in zip(hist.index, hist["Close"])
+        for i, c in zip(hist.index, hist["Close"], strict=True)
     ]
 
 
@@ -261,7 +262,7 @@ def get_commentary(category: str, asset: str, period: str = "1mo", mode: str = "
         )
     except Exception as e:
         status = getattr(e, "status_code", 500)
-        raise HTTPException(status, f"Groq error: {type(e).__name__}")
+        raise HTTPException(status, f"Groq error: {type(e).__name__}") from e
 
     return {
         "commentary": completion.choices[0].message.content.strip(),

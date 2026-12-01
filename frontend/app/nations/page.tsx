@@ -86,7 +86,7 @@ export default function MacroPage() {
 
       {error && (
         <p style={{ color: "#555", fontSize: "0.875rem" }}>
-          Impossible de charger les données. L'API est-elle démarrée ?
+          Impossible de charger les données. L’API est-elle démarrée ?
         </p>
       )}
 
